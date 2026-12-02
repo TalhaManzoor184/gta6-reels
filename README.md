@@ -34,6 +34,7 @@ YouTube / Facebook      →  scheduled for 1:00 PM and 8:00 PM Pakistan time
 | `YOUTUBE_CLIENT_ID` | Google Cloud Console → APIs & Services → Credentials → OAuth client (Desktop app). YouTube Data API v3 enable honi chahiye |
 | `YOUTUBE_CLIENT_SECRET` | same OAuth client |
 | `YOUTUBE_REFRESH_TOKEN` | apne computer par `npm run auth:youtube` → link kholein → **GTA 6 wala channel** choose karein |
+| `PIXABAY_API_KEY` | pixabay.com/api/docs — free account ki key (Unknown Atlas wali bhi chal jayegi). Moving video backgrounds ke liye |
 | `FACEBOOK_PAGE_ID` / `FACEBOOK_PAGE_TOKEN` | optional — `npm run auth:facebook` (Sunny jaisa hi process) |
 
 > Same OAuth client Sunny wala bhi use ho sakta hai, lekin refresh token **naye GTA channel** ke liye

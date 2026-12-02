@@ -77,6 +77,7 @@ jobs:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
           FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
           FACEBOOK_PAGE_TOKEN: ${{ secrets.FACEBOOK_PAGE_TOKEN }}
           MODE: ${{ github.event_name == 'schedule' && 'scheduled' || inputs.mode }}
@@ -98,6 +99,7 @@ jobs:
           name: reel
           path: |
             out/*/reel.mp4
+            out/*/render-spec.json
             out/*/script.json
             out/*/research.md
           if-no-files-found: ignore

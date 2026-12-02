@@ -1,15 +1,16 @@
 {
-  "title": "GTA 6 Broke YouTube Before It Even Launched 🤯",
-  "description": "GTA 6 videos racked up tens of billions of views before the game was even out. Here are the numbers behind the hype.",
-  "tags": ["GTA 6", "GTA VI", "GTA 6 news", "Rockstar", "gaming news", "YouTube records", "Shorts"],
-  "topic": "GTA 6 YouTube view records before launch",
-  "format": "facts",
-  "hook": "GTA 6 BROKE THE INTERNET",
+  "title": "3 GTA 6 Tricks Nobody Told You 🤫",
+  "description": "Three quick GTA 6 tips to make your first hours easier. Sample reel used to test the pipeline.",
+  "tags": ["GTA 6", "GTA 6 tips", "GTA 6 tricks", "GTA VI", "gaming tips", "Shorts"],
+  "topic": "Sample: three general open-world tips",
+  "format": "tricks",
+  "hook": "3 TRICKS NOBODY TOLD YOU",
   "scenes": [
-    { "line": "GTA 6 broke the internet before it even launched.", "onscreen": "BEFORE LAUNCH", "visual": "Aerial night shot of a tropical neon coastal city with palm-lined boulevards" },
-    { "line": "Pre-launch GTA 6 videos alone pulled in over forty billion views on YouTube.", "onscreen": "VIEWS", "counter": { "to": 40000000000, "suffix": "+" }, "visual": "Dark room with hundreds of glowing phone screens floating in the air" },
-    { "line": "And all GTA videos combined? More than nine hundred billion.", "onscreen": "ALL GTA VIDEOS", "counter": { "to": 900, "suffix": " BILLION" }, "visual": "Generic unbranded sports car racing down a coastal highway at sunset" },
-    { "line": "That's over a hundred views for every single person on Earth.", "onscreen": "100+ PER PERSON", "visual": "Planet Earth from space at night covered in glowing city lights" }
+    { "line": "Three GTA 6 tricks nobody told you about.", "onscreen": "WATCH TILL #1", "visual": "Aerial night shot of a tropical neon coastal city", "stock": "miami night city" },
+    { "line": "Number three. Park your car before a big mission so you never start on foot.", "onscreen": "PARK FIRST", "badge": "#3", "visual": "Unbranded sports car parked under neon lights", "stock": "sports car night" },
+    { "line": "Number two. Lose the cops faster by breaking line of sight, not just speed.", "onscreen": "BREAK LINE OF SIGHT", "badge": "#2", "visual": "Police lights flashing on a wet street at night", "stock": "police lights night" },
+    { "line": "And number one. Save before every risky move. It costs you nothing.", "onscreen": "SAVE OFTEN", "badge": "#1", "visual": "Gamer holding a controller in a dark room lit by a screen", "stock": "gamer controller" }
   ],
-  "sources": ["YouTube via bundle.social, November 2026"]
+  "question": "Which one did you know?",
+  "sources": []
 }

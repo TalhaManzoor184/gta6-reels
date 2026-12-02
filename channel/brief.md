@@ -6,7 +6,10 @@ clearly-labelled fan theories. 15–30 seconds, one idea per reel, fast and punc
 ## Audience
 Gamers 15–35 worldwide (US/UK/India/Pakistan heavy). They already know GTA; no basic explanations.
 
-## Formats (rotate, don't repeat the same one two days running)
+## Formats
+- **tricks** (most days) — "3 GTA 6 tricks you NEED to know": legit tips, hidden mechanics, smart money/driving/combat moves.
+  Every trick must be in that day's source articles. Badges #1 #2 #3; best one last.
+- **secrets** — hidden easter eggs, secret locations, details most players missed. Sourced only.
 - **news** — something that actually happened in the last days (update, patch, record, announcement, sales milestone).
 - **facts** — surprising, verifiable facts about the game, its development, map, cities or numbers.
 - **tips** — practical advice for players (money, missions, driving, settings). Only tips confirmed by real sources.
@@ -28,8 +31,13 @@ Gamers 15–35 worldwide (US/UK/India/Pakistan heavy). They already know GTA; no
 - No spoilers of story endings or big plot reveals.
 - No cheats, glitches for online money, mods or piracy.
 
+## Making people watch to the end
+- The hook names a payoff ("3 tricks", "secret money spot", "you missed this") and the video pays it off.
+- One item per scene, each line a payoff. No filler, no "in this video", no greetings.
+- End with a comment question ("Which one did you know?") — comments push Shorts.
+
 ## Voice & style
-- Narrator: energetic gaming-news voice, short sentences, no filler, no greetings.
+- Narrator: energetic gaming voice, talks to the viewer ("you"), short sentences.
 - First line hits in under 2 seconds with the most surprising part.
 - Last scene ends on a strong line; the renderer adds a "Follow for daily GTA 6 news" card.
 - No "like and subscribe" in the script.

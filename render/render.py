@@ -120,18 +120,50 @@ def shade_overlay():
         d.line([(0, y), (W, y)], fill=(8, 0, 20, int(max(top, bot) + 40)))
     return o
 
+class VideoReader:
+    """Streams 1080x1920 RGB frames from a clip, one per call; holds the last frame at the end."""
+    def __init__(self, path):
+        self.proc = subprocess.Popen(["ffmpeg", "-loglevel", "quiet", "-i", path, "-vf", f"scale={W}:{H},fps={FPS}",
+                                      "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
+        self.last = None
+
+    def next(self):
+        buf = self.proc.stdout.read(W * H * 3) if self.proc else b""
+        if len(buf) == W * H * 3:
+            self.last = Image.frombytes("RGB", (W, H), buf)
+        elif self.proc:
+            self.proc.stdout.close(); self.proc.wait(); self.proc = None
+        return self.last
+
 class Background:
-    def __init__(self, path, idx):
+    def __init__(self, path, idx, video=None):
         self.idx = idx
         self.photo = None
-        if path and os.path.exists(path):
+        self.video = None
+        if video and os.path.exists(video):
+            self.video = VideoReader(video)
+        if path and os.path.exists(path) and not self.video:
             try:
                 self.photo = cover(Image.open(path).convert("RGB"), int(W * 1.12), int(H * 1.12))
             except Exception as e:
                 print(f"bad image {path}: {e}", flush=True)
-        self.city = None if self.photo else NEON
+        self.city = None if (self.photo or self.video) else NEON
 
-    def frame(self, p, t):
+    def frame(self, p, t, punch=0.0):
+        img = self._frame(p, t)
+        if punch > 0:  # zoom punch on a cut: start 9% zoomed in, settle in a few frames
+            z = 1 + 0.09 * punch
+            cw, ch = W / z, H / z
+            img = img.resize((W, H), Image.BILINEAR, box=((W - cw) / 2, (H - ch) / 2, (W + cw) / 2, (H + ch) / 2))
+        return img
+
+    def _frame(self, p, t):
+        if self.video:
+            f = self.video.next()
+            if f is not None:
+                img = f.convert("RGBA"); img.alpha_composite(SHADE)
+                return img
+            self.video = None; self.city = NEON
         if self.photo:
             z = 1.04 + 0.08 * p         # slow push-in
             cw, ch = W * 1.12 / z, H * 1.12 / z
@@ -215,6 +247,28 @@ def counter_text(canvas, c, p, cy):
     L, _, _ = text_layer(txt, font(ANTON, size), (255, 255, 255), 3, (80, 220, 255))
     put(canvas, L, W / 2, cy)
 
+_badges = {}
+def badge(canvas, text, lt):
+    """Yellow list badge (#1, #2 …) that slams in above the headline."""
+    p = ease_back(lt / 0.3)
+    if p <= 0.01: return
+    if text not in _badges:
+        f = font(ANTON, 150)
+        tw = f.getlength(text)
+        w, h = int(tw + 110), 210
+        L = Image.new("RGBA", (w + 60, h + 60), (0, 0, 0, 0))
+        ImageDraw.Draw(L).rounded_rectangle([30, 30, 30 + w, 30 + h], 40, fill=(255, 230, 40, 255))
+        glow = L.filter(ImageFilter.GaussianBlur(18))
+        out = Image.new("RGBA", L.size, (0, 0, 0, 0)); out.alpha_composite(glow); out.alpha_composite(L)
+        d = ImageDraw.Draw(out)
+        bb = d.textbbox((0, 0), text, font=f)
+        d.text((30 + (w - (bb[2] - bb[0])) / 2 - bb[0], 30 + (h - (bb[3] - bb[1])) / 2 - bb[1]), text, font=f, fill=(20, 0, 30))
+        _badges[text] = out.rotate(-6, resample=Image.BICUBIC, expand=True)
+    L = _badges[text]
+    s = 0.4 + 0.6 * p
+    if abs(s - 1) > 0.01: L = L.resize((max(1, int(L.width * s)), max(1, int(L.height * s))), Image.BILINEAR)
+    put(canvas, L, W / 2, 360)
+
 # ---------------------------------------------------------------- captions
 def build_chunks(scenes):
     chunks = []
@@ -261,7 +315,9 @@ def main():
     NEON = neon_city()
     SHADE = shade_overlay()
     SHADE_SOFT = Image.new("RGBA", (W, H), (10, 0, 25, 60))
-    bgs = [Background(sc.get("image"), i) for i, sc in enumerate(scenes)]
+    bgs = []
+    for i, sc in enumerate(scenes):  # the question scene keeps playing the previous background
+        bgs.append(bgs[-1] if sc.get("question") and bgs else Background(sc.get("image"), i, sc.get("video")))
     chunks = build_chunks(scenes)
     hook = spec.get("hook", "").upper()
     cta = spec.get("cta", "for daily GTA 6 news")
@@ -278,8 +334,9 @@ def main():
         span = max(0.1, sc["end"] - sc["start"])
         in_cta = t >= spec["total"]
         p = clamp((t - sc["start"]) / span)
-        canvas = bgs[i].frame(clamp((t - sc["start"]) / (span + CTA_SECONDS)), t)
         lt = t - sc["start"]
+        punch = max(0.0, 1 - lt / 0.22) ** 2 if i > 0 and not in_cta else 0.0
+        canvas = bgs[i].frame(clamp((t - sc["start"]) / (span + CTA_SECONDS)), t, punch)
 
         if not in_cta:
             if i == 0 and hook:
@@ -287,11 +344,16 @@ def main():
                 if lt > 0.6 and sc.get("onscreen") and sc["onscreen"].upper() != hook:
                     big_text(canvas, sc["onscreen"].upper(), 800, 90, (255, 255, 255), (80, 220, 255), (lt - 0.6) / 0.35, path=MONT, weight=900, stroke=4)
                 canvas = rgb_glitch(canvas, 14 * max(0, 1 - lt / 0.6) * (1 if n % 3 else -1))
+            elif sc.get("question"):
+                big_text(canvas, "COMMENT", 420, 90, (255, 230, 40), (255, 120, 0), lt / 0.3, path=MONT, weight=900, stroke=4, max_lines=1)
+                big_text(canvas, sc["onscreen"].upper(), 640, 120, (255, 255, 255), (255, 40, 200), lt / 0.4, max_lines=3)
             elif sc.get("counter"):
                 counter_text(canvas, sc["counter"], lt / min(2.5, span * 0.8), 560)
                 big_text(canvas, sc["onscreen"].upper(), 760, 110, (255, 230, 40), (255, 120, 0), lt / 0.4)
             else:
-                big_text(canvas, sc["onscreen"].upper(), 600, 170, (255, 255, 255), (255, 40, 200), lt / 0.4)
+                big_text(canvas, sc["onscreen"].upper(), 640 if sc.get("badge") else 600, 160, (255, 255, 255), (255, 40, 200), lt / 0.4)
+            if sc.get("badge") and not sc.get("question"):
+                badge(canvas, sc["badge"].upper(), lt)
             captions(canvas, t, chunks)
         else:
             ct = t - spec["total"]
@@ -315,6 +377,9 @@ def main():
         ff.stdin.write(canvas.convert("RGB").tobytes())
         if n % 150 == 0: print(f"frame {n}/{n_frames}", flush=True)
     ff.stdin.close()
+    for bg in bgs:  # stop any background clips we didn't read to the end
+        if bg.video and bg.video.proc:
+            bg.video.proc.kill()
     if ff.wait() != 0: sys.exit("ffmpeg failed")
     print("rendered", out)
 

@@ -5,6 +5,7 @@ import { facebookConfigured, uploadFacebookReel } from "./facebook";
 import { appendHistory, loadHistory } from "./history";
 import { makeImages } from "./images";
 import { ReelScript } from "./reel";
+import { stockVideos } from "./stock";
 import { buildTimeline, renderReel } from "./render";
 import { writeReel } from "./script";
 import { voiceReel } from "./tts";
@@ -20,7 +21,7 @@ import { nextFreeSlot, uploadShort } from "./upload";
  *   npm run reel -- --sample             skip Gemini script, use data/sample-reel.json
  *   npm run reel -- --script=path.json   use a hand-written script
  *   npm run reel -- --tts=kokoro|espeak  free offline voice
- *   npm run reel -- --images=off         code-drawn neon backgrounds only
+ *   npm run reel -- --images=off         no AI images (stock video if PIXABAY_API_KEY is set, else neon)
  */
 
 const args = new Map(
@@ -76,25 +77,42 @@ async function main() {
   await fs.writeFile(path.join(dir, "script.json"), JSON.stringify(script, null, 2));
   if (notes) await fs.writeFile(path.join(dir, "research.md"), notes);
 
-  // 2. Background images (never fatal; failed ones fall back to the neon city)
-  console.log(`Images: ${config.imageProvider === "off" ? "off (neon backgrounds)" : config.geminiImageModel}`);
-  const images = await makeImages(
-    script.scenes.map((s) => s.visual),
-    script.scenes.map((_, i) => path.join(dir, `bg-${i + 1}.png`)),
-  );
-
-  // 3. Voice
+  // 2. Voice (first, so the background clips can be cut to each line's length)
   console.log(`Voice: ${config.ttsProvider}`);
+  const lines = [...script.scenes.map((s) => s.line), ...(script.question ? [script.question] : [])];
   const { voiced, provider } = await voiceReel(
-    script.scenes.map((s) => s.line),
-    script.scenes.map((_, i) => path.join(dir, `line-${i + 1}.wav`)),
+    lines,
+    lines.map((_, i) => path.join(dir, `line-${i + 1}.wav`)),
   );
-  voiced.forEach((v, i) => console.log(`  line ${i + 1}: ${v.duration.toFixed(2)}s — "${script.scenes[i].line}"`));
+  voiced.forEach((v, i) => console.log(`  line ${i + 1}: ${v.duration.toFixed(2)}s — "${lines[i]}"`));
+
+  // 3. Backgrounds: stock video (Pixabay) → AI image (Gemini) → code-drawn neon city. Never fatal.
+  const n = script.scenes.length;
+  const secs = script.scenes.map((_, i) => voiced[i].duration + 0.3);
+  secs[n - 1] += voiced.slice(n).reduce((a, v) => a + v.duration + 0.3, 0) + 2; // question + follow card
+  console.log("Backgrounds: stock video → AI image → neon");
+  const videos = await stockVideos(
+    script.scenes.map((s) => s.stock || s.visual.split(/\s+/).slice(0, 3).join(" ")),
+    secs,
+    script.scenes.map((_, i) => path.join(dir, `bg-${i + 1}.mp4`)),
+  );
+  const missing = script.scenes.map((_, i) => i).filter((i) => !videos[i]);
+  const images: (string | null)[] = script.scenes.map(() => null);
+  if (missing.length) {
+    const got = await makeImages(
+      missing.map((i) => script.scenes[i].visual),
+      missing.map((i) => path.join(dir, `bg-${i + 1}.png`)),
+    );
+    missing.forEach((i, k) => (images[i] = got[k]));
+  }
+  const visuals = script.scenes.map((_, i) => ({ image: images[i], video: videos[i] }));
 
   // 4. Render
-  const spec = await buildTimeline(script, voiced, images, dir);
+  const spec = await buildTimeline(script, voiced, visuals, dir);
   if (spec.total > 40) console.warn(`  Warning: ${spec.total.toFixed(1)}s of voice; aim for 15–30 s.`);
-  console.log(`Render: ${spec.total.toFixed(1)}s voice + follow card, ${images.filter(Boolean).length}/${images.length} AI backgrounds, voice ${provider}`);
+  console.log(
+    `Render: ${spec.total.toFixed(1)}s voice + follow card, ${videos.filter(Boolean).length} stock videos, ${images.filter(Boolean).length} AI images, voice ${provider}`,
+  );
   const mp4 = path.join(dir, "reel.mp4");
   const seconds = await renderReel(spec, dir, mp4);
   console.log(`  saved ${path.relative(process.cwd(), mp4)} (${seconds.toFixed(1)}s)`);
