@@ -14,9 +14,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "test = sample script, free voice, no keys, no upload · no-upload = real reel (Gemini), not uploaded · upload-test = sample uploaded PRIVATE to YouTube (checks YouTube keys) · full = real reel, scheduled into the next empty slot · publish-now = real reel, public immediately · facebook-test = sample saved as Facebook DRAFT"
+        description: "test = sample script, free voice, no keys, no upload · no-upload = real reel (Gemini), not uploaded · real-private = real reel uploaded PRIVATE (you check, then publish) · upload-test = sample uploaded PRIVATE to YouTube (checks YouTube keys) · full = real reel, scheduled into the next empty slot · publish-now = real reel, public immediately · facebook-test = sample saved as Facebook DRAFT"
         type: choice
-        options: [test, no-upload, upload-test, full, publish-now, facebook-test]
+        options: [test, no-upload, real-private, upload-test, full, publish-now, facebook-test]
         default: test
 
 permissions:
@@ -85,6 +85,7 @@ jobs:
           case "$MODE" in
             test)          npm run reel -- --sample --tts=kokoro --images=off --no-upload ;;
             no-upload)     npm run reel -- --no-upload ;;
+            real-private)  UPLOAD_MODE=private npm run reel -- --no-facebook ;;
             upload-test)   UPLOAD_MODE=private npm run reel -- --sample --tts=kokoro --images=off --no-facebook ;;
             facebook-test) FACEBOOK_DRAFT=true npm run reel -- --sample --tts=kokoro --images=off --facebook-only ;;
             publish-now)   UPLOAD_MODE=public npm run reel ;;
