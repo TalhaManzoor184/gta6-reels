@@ -105,7 +105,22 @@ async function main() {
     );
     missing.forEach((i, k) => (images[i] = got[k]));
   }
-  const visuals = script.scenes.map((_, i) => ({ image: images[i], video: videos[i] }));
+  const visuals: { image: string | null; video: string | null; character?: boolean }[] = script.scenes.map((_, i) => ({
+    image: images[i],
+    video: videos[i],
+  }));
+
+  // Character art on the hook and on the last scene (which also carries the question + follow card).
+  const chars = await fs
+    .readdir(config.paths.characters)
+    .then((f) => f.filter((x) => /\.(jpe?g|png|webp)$/i.test(x)).map((x) => path.join(config.paths.characters, x)))
+    .catch(() => [] as string[]);
+  if (chars.length) {
+    const pick = [...chars].sort(() => Math.random() - 0.5);
+    visuals[0] = { image: pick[0], video: null, character: true };
+    if (n >= 3) visuals[n - 1] = { image: pick[1 % pick.length], video: null, character: true };
+    console.log(`  character art: ${path.basename(pick[0])}${n >= 3 ? `, ${path.basename(pick[1 % pick.length])}` : ""}`);
+  }
 
   // 4. Render
   const spec = await buildTimeline(script, voiced, visuals, dir);

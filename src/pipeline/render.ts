@@ -15,7 +15,7 @@ const CTA = 1.8; // keep in sync with CTA_SECONDS in render/render.py
 export async function buildTimeline(
   script: ReelScript,
   voiced: Voiced[],
-  visuals: { image: string | null; video: string | null }[],
+  visuals: { image: string | null; video: string | null; character?: boolean }[],
   dir: string,
 ): Promise<RenderSpec> {
   const list = path.join(dir, "voice-list.txt");
@@ -39,6 +39,7 @@ export async function buildTimeline(
       counter: sc.counter ? { from: sc.counter.from ?? 0, to: sc.counter.to, prefix: sc.counter.prefix ?? "", suffix: sc.counter.suffix ?? "" } : null,
       image: vis.image,
       video: vis.video,
+      character: Boolean(vis.character),
       badge: sc.badge ?? null,
       ...(isQuestion ? { question: true } : {}),
       words: v.words.map((w) => ({ text: w.text, start: w.start + t, end: w.end + t })),

@@ -135,9 +135,18 @@ class VideoReader:
             self.proc.stdout.close(); self.proc.wait(); self.proc = None
         return self.last
 
+def shade_bottom():
+    """Character art: keep faces clear, darken only the lower half where the text sits."""
+    o = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(o)
+    for y in range(H):
+        a = clamp((y - 900) / 700) * 215
+        d.line([(0, y), (W, y)], fill=(8, 0, 20, int(a)))
+    return o
+
 class Background:
-    def __init__(self, path, idx, video=None):
+    def __init__(self, path, idx, video=None, character=False):
         self.idx = idx
+        self.character = character
         self.photo = None
         self.video = None
         if video and os.path.exists(video):
@@ -171,7 +180,7 @@ class Background:
             pan = (p - 0.5) * 1.6 * margin * (1 if self.idx % 2 else -1)   # gentle side drift, never off-image
             l = margin + pan; tp = (self.photo.height - ch) / 2
             img = self.photo.resize((W, H), Image.BILINEAR, box=(l, tp, l + cw, tp + ch))
-            img = img.convert("RGBA"); img.alpha_composite(SHADE)
+            img = img.convert("RGBA"); img.alpha_composite(SHADE_CHAR if self.character else SHADE)
             return img
         img = self.city.copy()
         draw_grid(img, t)
@@ -248,7 +257,7 @@ def counter_text(canvas, c, p, cy):
     put(canvas, L, W / 2, cy)
 
 _badges = {}
-def badge(canvas, text, lt):
+def badge(canvas, text, lt, y=360):
     """Yellow list badge (#1, #2 …) that slams in above the headline."""
     p = ease_back(lt / 0.3)
     if p <= 0.01: return
@@ -267,7 +276,7 @@ def badge(canvas, text, lt):
     L = _badges[text]
     s = 0.4 + 0.6 * p
     if abs(s - 1) > 0.01: L = L.resize((max(1, int(L.width * s)), max(1, int(L.height * s))), Image.BILINEAR)
-    put(canvas, L, W / 2, 360)
+    put(canvas, L, W / 2, y)
 
 # ---------------------------------------------------------------- captions
 def build_chunks(scenes):
@@ -308,16 +317,17 @@ def rgb_glitch(img, amt):
     return Image.merge("RGBA", (ImageChops.offset(r, int(amt), 0), g, ImageChops.offset(b, -int(amt), 0), a))
 
 def main():
-    global NEON, SHADE, SHADE_SOFT
+    global NEON, SHADE, SHADE_SOFT, SHADE_CHAR
     spec = json.load(open(sys.argv[1])); out = sys.argv[2]
     scenes = spec["scenes"]
     total = spec["total"] + CTA_SECONDS
     NEON = neon_city()
     SHADE = shade_overlay()
+    SHADE_CHAR = shade_bottom()
     SHADE_SOFT = Image.new("RGBA", (W, H), (10, 0, 25, 60))
     bgs = []
     for i, sc in enumerate(scenes):  # the question scene keeps playing the previous background
-        bgs.append(bgs[-1] if sc.get("question") and bgs else Background(sc.get("image"), i, sc.get("video")))
+        bgs.append(bgs[-1] if sc.get("question") and bgs else Background(sc.get("image"), i, sc.get("video"), sc.get("character", False)))
     chunks = build_chunks(scenes)
     hook = spec.get("hook", "").upper()
     cta = spec.get("cta", "for daily GTA 6 news")
@@ -338,35 +348,38 @@ def main():
         punch = max(0.0, 1 - lt / 0.22) ** 2 if i > 0 and not in_cta else 0.0
         canvas = bgs[i].frame(clamp((t - sc["start"]) / (span + CTA_SECONDS)), t, punch)
 
+        low = bgs[i].character  # character art: text goes to the lower part, faces stay visible
         if not in_cta:
             if i == 0 and hook:
-                big_text(canvas, hook, 520, 190, (255, 240, 90), (255, 40, 200), lt / 0.45)
+                big_text(canvas, hook, 1150 if low else 520, 150 if low else 190, (255, 240, 90), (255, 40, 200), lt / 0.45)
                 if lt > 0.6 and sc.get("onscreen") and sc["onscreen"].upper() != hook:
-                    big_text(canvas, sc["onscreen"].upper(), 800, 90, (255, 255, 255), (80, 220, 255), (lt - 0.6) / 0.35, path=MONT, weight=900, stroke=4)
+                    big_text(canvas, sc["onscreen"].upper(), 1370 if low else 800, 80 if low else 90, (255, 255, 255), (80, 220, 255), (lt - 0.6) / 0.35, path=MONT, weight=900, stroke=4)
                 canvas = rgb_glitch(canvas, 14 * max(0, 1 - lt / 0.6) * (1 if n % 3 else -1))
             elif sc.get("question"):
-                big_text(canvas, "COMMENT", 420, 90, (255, 230, 40), (255, 120, 0), lt / 0.3, path=MONT, weight=900, stroke=4, max_lines=1)
-                big_text(canvas, sc["onscreen"].upper(), 640, 120, (255, 255, 255), (255, 40, 200), lt / 0.4, max_lines=3)
+                big_text(canvas, "COMMENT", 1060 if low else 420, 80 if low else 90, (255, 230, 40), (255, 120, 0), lt / 0.3, path=MONT, weight=900, stroke=4, max_lines=1)
+                big_text(canvas, sc["onscreen"].upper(), 1260 if low else 640, 110 if low else 120, (255, 255, 255), (255, 40, 200), lt / 0.4, max_lines=2 if low else 3)
             elif sc.get("counter"):
-                counter_text(canvas, sc["counter"], lt / min(2.5, span * 0.8), 560)
-                big_text(canvas, sc["onscreen"].upper(), 760, 110, (255, 230, 40), (255, 120, 0), lt / 0.4)
+                counter_text(canvas, sc["counter"], lt / min(2.5, span * 0.8), 1130 if low else 560)
+                big_text(canvas, sc["onscreen"].upper(), 1320 if low else 760, 100 if low else 110, (255, 230, 40), (255, 120, 0), lt / 0.4)
             else:
-                big_text(canvas, sc["onscreen"].upper(), 640 if sc.get("badge") else 600, 160, (255, 255, 255), (255, 40, 200), lt / 0.4)
+                y = (1290 if sc.get("badge") else 1230) if low else (640 if sc.get("badge") else 600)
+                big_text(canvas, sc["onscreen"].upper(), y, 130 if low else 160, (255, 255, 255), (255, 40, 200), lt / 0.4)
             if sc.get("badge") and not sc.get("question"):
-                badge(canvas, sc["badge"].upper(), lt)
+                badge(canvas, sc["badge"].upper(), lt, 1060 if low else 360)
             captions(canvas, t, chunks)
         else:
             ct = t - spec["total"]
+            cy = 1250 if low else 700
             pulse = 1 + 0.06 * math.sin(ct * 8)
             pin = ease_back(ct / 0.35)
             bw, bh = 640 * pulse * pin, 190 * pulse * pin
             if bw > 10:
                 g = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-                ImageDraw.Draw(g).rounded_rectangle([W/2 - bw/2 - 20, 700 - bh/2 - 20, W/2 + bw/2 + 20, 700 + bh/2 + 20], 60, fill=(255, 40, 200, 230))
+                ImageDraw.Draw(g).rounded_rectangle([W/2 - bw/2 - 20, cy - bh/2 - 20, W/2 + bw/2 + 20, cy + bh/2 + 20], 60, fill=(255, 40, 200, 230))
                 canvas.alpha_composite(g.filter(ImageFilter.GaussianBlur(30)))
-                ImageDraw.Draw(canvas).rounded_rectangle([W/2 - bw/2, 700 - bh/2, W/2 + bw/2, 700 + bh/2], 50, fill=(255, 40, 200))
-                big_text(canvas, "FOLLOW", 700, int(130 * pulse), (255, 255, 255), None, ct / 0.35, max_lines=1, stroke=0)
-            big_text(canvas, cta, 900, 72, (255, 255, 255), (80, 220, 255), (ct - 0.2) / 0.35, path=MONT, weight=900, stroke=4)
+                ImageDraw.Draw(canvas).rounded_rectangle([W/2 - bw/2, cy - bh/2, W/2 + bw/2, cy + bh/2], 50, fill=(255, 40, 200))
+                big_text(canvas, "FOLLOW", cy, int(130 * pulse), (255, 255, 255), None, ct / 0.35, max_lines=1, stroke=0)
+            big_text(canvas, cta, cy + 200, 72, (255, 255, 255), (80, 220, 255), (ct - 0.2) / 0.35, path=MONT, weight=900, stroke=4)
             put(canvas, disclaimer, W / 2, 1780, alpha=0.9)
 
         # progress bar (helps retention) + flash on cuts

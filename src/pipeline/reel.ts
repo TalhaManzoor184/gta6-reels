@@ -56,6 +56,8 @@ export type RenderSpec = {
     video?: string | null;
     badge?: string | null;
     question?: boolean;
+    /** Character art: text moves to the lower part of the frame so faces stay visible. */
+    character?: boolean;
     words: { text: string; start: number; end: number }[];
   }[];
 };
