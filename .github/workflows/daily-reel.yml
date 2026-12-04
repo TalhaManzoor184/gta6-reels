@@ -18,6 +18,10 @@ on:
         type: choice
         options: [test, no-upload, real-private, upload-test, full, publish-now, facebook-test]
         default: test
+      hook_image:
+        description: "Optional: file in assets/characters to show on the hook, e.g. host-sunset.jpg"
+        type: string
+        default: ""
 
 permissions:
   contents: write # to commit data/history.json
@@ -87,6 +91,7 @@ jobs:
           FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
           FACEBOOK_PAGE_TOKEN: ${{ secrets.FACEBOOK_PAGE_TOKEN }}
           MODE: ${{ github.event_name == 'schedule' && 'scheduled' || inputs.mode }}
+          HOOK_IMAGE: ${{ inputs.hook_image }}
         run: |
           case "$MODE" in
             test)          npm run reel -- --sample --tts=kokoro --images=off --no-upload ;;

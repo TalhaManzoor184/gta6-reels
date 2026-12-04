@@ -117,6 +117,10 @@ async function main() {
     .catch(() => [] as string[]);
   if (chars.length) {
     const pick = [...chars].sort(() => Math.random() - 0.5);
+    // HOOK_IMAGE=host-sunset.jpg puts that image on the hook; the ending gets a different one.
+    const hookName = process.env.HOOK_IMAGE?.trim();
+    const hook = hookName ? pick.findIndex((p) => path.basename(p) === hookName) : -1;
+    if (hook > 0) pick.unshift(...pick.splice(hook, 1));
     visuals[0] = { image: pick[0], video: null, character: true };
     if (n >= 3) visuals[n - 1] = { image: pick[1 % pick.length], video: null, character: true };
     console.log(`  character art: ${path.basename(pick[0])}${n >= 3 ? `, ${path.basename(pick[1 % pick.length])}` : ""}`);
