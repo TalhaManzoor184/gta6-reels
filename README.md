@@ -64,6 +64,9 @@ Kuch nahi karna — schedule khud chalta hai: roz 2 reels, 1:00 PM aur 8:00 PM P
 | `FACEBOOK_ENABLED` | `true` | `false` = Facebook band |
 | `GEMINI_TEXT_MODEL` / `GEMINI_IMAGE_MODEL` / `GEMINI_TTS_MODEL` | see `src/pipeline/config.ts` | model override |
 
+Own clips: put `.mp4` clips you made in `assets/clips/` — they are used as scene backgrounds first (GTA colour grade added).
+Character art: images in `assets/characters/` appear on the hook and the last scene.
+
 Own music: put `.mp3`/`.wav` files you have rights to in `assets/music/` — one is picked at random.
 
 ## Local run

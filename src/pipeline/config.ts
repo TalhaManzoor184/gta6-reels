@@ -59,6 +59,8 @@ export const config = {
     history: path.join(ROOT, "data/history.json"),
     sample: path.join(ROOT, "data/sample-reel.json"),
     music: path.join(ROOT, "assets/music"),
+    /** Your own video clips (mp4/mov/webm), used as scene backgrounds before stock video. */
+    clips: path.join(ROOT, "assets/clips"),
     /** Character art shown on the hook and the last scene (jpg/png/webp). Empty folder = off. */
     characters: path.join(ROOT, "assets/characters"),
     render: path.join(ROOT, "render"),

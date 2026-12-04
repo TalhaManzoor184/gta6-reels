@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /** One scene = one voiceover line with its own background and big on-screen text. */
-export const FORMATS = ["tricks", "secrets", "news", "facts", "theory", "comparison", "tips"] as const;
+export const FORMATS = ["tricks", "secrets", "pov", "news", "facts", "theory", "comparison", "tips"] as const;
 export type Format = (typeof FORMATS)[number];
 
 export const Scene = z.object({

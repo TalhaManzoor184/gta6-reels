@@ -5,7 +5,7 @@ import { facebookConfigured, uploadFacebookReel } from "./facebook";
 import { appendHistory, loadHistory } from "./history";
 import { makeImages } from "./images";
 import { ReelScript } from "./reel";
-import { stockVideos } from "./stock";
+import { ownClips, stockVideos } from "./stock";
 import { buildTimeline, renderReel } from "./render";
 import { writeReel } from "./script";
 import { voiceReel } from "./tts";
@@ -91,11 +91,19 @@ async function main() {
   const secs = script.scenes.map((_, i) => voiced[i].duration + 0.3);
   secs[n - 1] += voiced.slice(n).reduce((a, v) => a + v.duration + 0.3, 0) + 2; // question + follow card
   console.log("Backgrounds: stock video → AI image → neon");
-  const videos = await stockVideos(
+  const bgPaths = script.scenes.map((_, i) => path.join(dir, `bg-${i + 1}.mp4`));
+  // The hook (scene 1) and the last scene get character art when there is any, so clips go in between.
+  const hasChars = await fs.readdir(config.paths.characters).then((f) => f.length > 0).catch(() => false);
+  const charScenes = new Set(hasChars ? [0, ...(n >= 3 ? [n - 1] : [])] : []);
+  const own = await ownClips(config.paths.clips, secs, bgPaths, charScenes);
+  const busy = new Set([...charScenes, ...own.flatMap((v, i) => (v ? [i] : []))]);
+  const stock = await stockVideos(
     script.scenes.map((s) => s.stock || s.visual.split(/\s+/).slice(0, 3).join(" ")),
     secs,
-    script.scenes.map((_, i) => path.join(dir, `bg-${i + 1}.mp4`)),
+    bgPaths,
+    busy,
   );
+  const videos = own.map((v, i) => v ?? stock[i]);
   const missing = script.scenes.map((_, i) => i).filter((i) => !videos[i]);
   const images: (string | null)[] = script.scenes.map(() => null);
   if (missing.length) {

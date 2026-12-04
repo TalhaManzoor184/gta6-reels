@@ -2,6 +2,8 @@ import fs from "node:fs/promises";
 import { ffmpeg } from "./audio";
 
 /**
+ * Clips get a "GTA look" grade: punchy saturation, teal shadows / warm highlights, vignette, sharpening.
+ *
  * Free stock video backgrounds from Pixabay (needs PIXABAY_API_KEY; free account).
  * Pixabay content may be used without attribution, including commercially.
  */
@@ -9,6 +11,40 @@ import { ffmpeg } from "./audio";
 type Hit = { id: number; duration: number; tags: string; videos: Record<string, { url: string; width: number; height: number; size: number }> };
 
 const used = new Set<number>(); // no clip twice in one reel
+
+export const GTA_GRADE =
+  "eq=saturation=1.3:contrast=1.06:brightness=0.03:gamma=1.05,colorbalance=rs=0.04:bs=0.06:rh=0.06:bh=-0.04,vignette=PI/7,unsharp=5:5:0.5";
+
+/** Any clip → 1080x1920, 30 fps, GTA look, at least `seconds` long (looped if short), no audio. */
+export async function prepareClip(src: string, seconds: number, out: string): Promise<void> {
+  await ffmpeg([
+    "-stream_loop", "-1", "-i", src, "-t", (seconds + 2.5).toFixed(2), "-an",
+    "-vf", `scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,${GTA_GRADE}`,
+    "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", out,
+  ]);
+}
+
+/** Your own clips in assets/clips (mp4/mov/webm): used first, each at most once per reel. */
+export async function ownClips(dir: string, seconds: number[], outPaths: string[], skip: Set<number>): Promise<(string | null)[]> {
+  const files = await fs
+    .readdir(dir)
+    .then((f) => f.filter((x) => /\.(mp4|mov|webm)$/i.test(x)).sort(() => Math.random() - 0.5))
+    .catch(() => [] as string[]);
+  const out: (string | null)[] = outPaths.map(() => null);
+  let k = 0;
+  for (let i = 0; i < outPaths.length && k < files.length; i++) {
+    if (skip.has(i)) continue;
+    try {
+      await prepareClip(`${dir}/${files[k]}`, seconds[i], outPaths[i]);
+      out[i] = outPaths[i];
+      console.log(`  video ${i + 1}: own clip ${files[k]}`);
+    } catch (e) {
+      console.warn(`  own clip ${files[k]} failed: ${String((e as Error).message).slice(0, 120)}`);
+    }
+    k++;
+  }
+  return out;
+}
 
 async function searchVideos(key: string, q: string): Promise<Hit[]> {
   const url = `https://pixabay.com/api/videos/?key=${encodeURIComponent(key)}&q=${encodeURIComponent(q)}&per_page=30&safesearch=true&order=popular`;
@@ -29,7 +65,7 @@ function variants(q: string): string[] {
  * Download a clip for each scene and turn it into a 1080x1920 30 fps clip of at least `seconds[i]`
  * (looped if short). Never fatal: returns null where nothing usable was found.
  */
-export async function stockVideos(queries: string[], seconds: number[], outPaths: string[]): Promise<(string | null)[]> {
+export async function stockVideos(queries: string[], seconds: number[], outPaths: string[], skip = new Set<number>()): Promise<(string | null)[]> {
   const key = process.env.PIXABAY_API_KEY?.trim();
   if (!key) {
     console.log("  PIXABAY_API_KEY not set; skipping stock video backgrounds");
@@ -38,6 +74,10 @@ export async function stockVideos(queries: string[], seconds: number[], outPaths
   const results: (string | null)[] = [];
   for (const [i, query] of queries.entries()) {
     let done: string | null = null;
+    if (skip.has(i)) {
+      results.push(null);
+      continue;
+    }
     for (const q of variants(query)) {
       try {
         const hits = (await searchVideos(key, q)).filter((h) => !used.has(h.id) && h.duration >= 4);
@@ -49,12 +89,7 @@ export async function stockVideos(queries: string[], seconds: number[], outPaths
         const res = await fetch(file.url, { signal: AbortSignal.timeout(60000) });
         if (!res.ok) continue;
         await fs.writeFile(raw, Buffer.from(await res.arrayBuffer()));
-        const len = (seconds[i] + 2.5).toFixed(2); // + room for the follow card on the last scene
-        await ffmpeg([
-          "-stream_loop", "-1", "-i", raw, "-t", len, "-an",
-          "-vf", "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,eq=saturation=1.25:contrast=1.08",
-          "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", outPaths[i],
-        ]);
+        await prepareClip(raw, seconds[i], outPaths[i]);
         await fs.rm(raw, { force: true });
         used.add(hit.id);
         console.log(`  video ${i + 1}: "${q}" → pixabay #${hit.id}`);

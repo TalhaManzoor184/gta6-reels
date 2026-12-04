@@ -76,7 +76,9 @@ async function generate(build: (model: string) => Promise<{ text?: string }>, la
 /** Tricks and secrets get most days now: they are what GTA viewers search and share. */
 function pickFormat(history: HistoryEntry[]): Format {
   const last = history[history.length - 1]?.format;
-  const weights: Record<Format, number> = { tricks: 4, secrets: 3, news: 2, facts: 1, theory: 1, comparison: 1, tips: 0 };
+  // POV comedy needs real moving footage, so it is only picked when stock video is available.
+  const pov = process.env.PIXABAY_API_KEY?.trim() ? 4 : 0;
+  const weights: Record<Format, number> = { tricks: 4, secrets: 3, pov, news: 2, facts: 1, theory: 1, comparison: 1, tips: 0 };
   const pool = FORMATS.flatMap((f) => (f === last && f !== "tricks" ? [] : Array<Format>(weights[f]).fill(f)));
   return pool[Math.floor(Math.random() * pool.length)];
 }
@@ -89,6 +91,7 @@ const QUERIES: Record<Format, string[]> = {
   theory: ["GTA 6 fan theory", "GTA 6 community discovered"],
   comparison: ["GTA 6 vs GTA 5", "GTA 6 Vice City comparison"],
   tips: ["GTA 6 tips"],
+  pov: [],
 };
 
 const RULES = `Use ONLY what the source text says. Never invent a trick, button combo, location, cheat, number or date.
@@ -99,6 +102,23 @@ Fan theories must be called theories. No story-ending spoilers.`;
 async function research(format: Format, history: HistoryEntry[]): Promise<{ notes: string; format: Format }> {
   const today = new Date().toISOString().slice(0, 10);
   const done = history.slice(-40).map((h) => `- ${h.topic} (${h.title})`).join("\n") || "- none yet";
+
+  // POV comedy is jokes, not facts: no research needed, only a fresh angle.
+  if (format === "pov") {
+    const ideas = [
+      "your first 10 minutes in GTA 6", "you finally get a sports car in GTA 6", "you try to obey traffic laws in GTA 6",
+      "a 5-star wanted level in Vice City", "you go to the beach in GTA 6 to relax", "the police in GTA 6 when you jaywalk once",
+      "you spend all your money in GTA 6 on day one", "you try to take a selfie in Vice City", "NPC drivers in GTA 6",
+      "you said 'one more mission' at 2 AM", "you crash the car you just bought", "you try to escape the cops on foot",
+    ].filter((i) => !done.includes(i));
+    const angle = ideas[Math.floor(Math.random() * ideas.length)] ?? "a normal day in Vice City";
+    return {
+      notes: `Comedy reel. Angle: "POV: ${angle}". Relatable gamer humour about open-world crime-game life in sunny,
+chaotic Vice City / Leonida (a Florida-like state). It is a joke reel, not news: do NOT state any game facts,
+mechanics, numbers, dates or features as real. No character names, no story spoilers.`,
+      format,
+    };
+  }
 
   // 1) Recent articles from gaming sites (no API quota needed for the search itself).
   const articles = await findArticles(QUERIES[format], 6);
@@ -160,7 +180,13 @@ Return the topic, 4–8 facts, and the outlet or official source each is known f
 async function writeFromNotes(notes: string, format: Format): Promise<unknown> {
   const brief = await fs.readFile(config.paths.brief, "utf8");
   const shape =
-    format === "tricks" || format === "secrets"
+    format === "pov"
+      ? `Structure: a funny escalating POV story in 5–6 scenes. Scene 1 hook = "POV: ..." (hook text max 30 chars).
+Each next scene is one beat that escalates the chaos (calm → small mistake → bigger mess → absurd peak), short punchy
+lines (5–12 words) like a meme. Last scene = the punchline. onscreen text = the beat in 2–4 words.
+stock: concrete, filmable 2–3 word searches for REAL footage (e.g. "miami traffic", "police car lights", "palm tree street",
+"sports car night", "beach crowd", "flamingo", "alligator", "car wash", "helicopter city"). No badges, no counters.`
+      : format === "tricks" || format === "secrets"
       ? `Structure: scene 1 = hook ("3 GTA 6 ${format === "tricks" ? "tricks" : "secrets"} you NEED to know" style, no badge),
 then one scene per item with badge "#1", "#2", "#3" (make #3 the best one, or count down #3 → #1),
 last scene = short punchline that sets up the question. 5–6 scenes.`
